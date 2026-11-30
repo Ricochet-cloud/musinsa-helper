@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>무신사 도우미</h1>
+    <div class="tabs">
+      <button class="tab on" data-tab="countup">카운트업</button>
+      <button class="tab" data-tab="price">가격 추적 <span id="trackCount"></span></button>
+    </div>
+  </div>
+
+  <!-- 카운트업 -->
+  <section id="tab-countup">
+    <div class="muted" id="updated">불러오는 중…</div>
+    <div class="card">
+      <div class="row">
+        <span class="muted">누적 금액</span>
+        <span class="chip" id="chip">-</span>
+      </div>
+      <div class="amount" id="amount">-</div>
+      <div class="bar"><div id="fill"></div></div>
+      <div class="row muted">
+        <span id="remain">-</span>
+        <span id="target">-</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="muted">다음 구간 예상 달성</div>
+      <div class="eta" id="eta">-</div>
+      <div class="muted" id="etaSub">-</div>
+      <div class="grid">
+        <div><span class="muted">속도 (분당)</span><b id="perMin">-</b></div>
+        <div><span class="muted">속도 (시간당)</span><b id="perHour">-</b></div>
+      </div>
+      <canvas id="spark" width="616" height="108"></canvas>
+      <div class="err" id="err"></div>
+    </div>
+    <div class="btns">
+      <button id="refresh">새로고침</button>
+      <button class="primary" id="open">카운트업 페이지</button>
+    </div>
+    <details>
+      <summary>카운트업 알림 설정</summary>
+      <div class="opts">
+        <div>
+          <div class="muted" style="margin-bottom:4px">예상 달성 전 알림</div>
+          <div class="checks" id="leads"></div>
+        </div>
+        <label>남은 금액
+          <select id="remainSel">
+            <option value="0">끔</option>
+            <option value="0.5">0.5억</option>
+            <option value="1">1억</option>
+            <option value="2">2억</option>
+            <option value="3">3억</option>
+          </select>
+          이하일 때 알림
+        </label>
+        <label><input type="checkbox" id="reach"> 구간 달성 즉시 알림</label>
+        <button id="test">알림 테스트</button>
+      </div>
+    </details>
+    <div class="tip">
+      쿠폰은 <b>앱 전용</b>이에요. 앱 카운트업 영역의 <b>마케팅·광고 수신 동의</b>를 미리 눌러두세요.
+      예상 시각은 최근 15분 속도 기준이라 새벽엔 늦어지고, 구매확정이 몰리면 빨라질 수 있어요.
+    </div>
+  </section>
+
+  <!-- 가격 추적 -->
+  <section id="tab-price" hidden>
+    <div class="btns" style="margin-top:0">
+      <button id="importTab">현재 탭에서 가져오기</button>
+      <button class="primary" id="checkNow">지금 가격 확인</button>
+    </div>
+    <div class="muted small" id="priceStatus"></div>
+    <div id="list"></div>
+    <div class="empty" id="empty" hidden>
+      아직 추적 중인 상품이 없어요.<br><br>
+      · 무신사 상품 페이지 오른쪽 아래 <b>📉 가격 추적</b> 버튼을 누르거나<br>
+      · <b>좋아요(찜) 페이지</b>를 끝까지 스크롤한 뒤 <b>현재 탭에서 가져오기</b>를 누르세요.
+    </div>
+    <details>
+      <summary>가격 추적 설정</summary>
+      <div class="opts">
+        <label>가격 확인 주기
+          <select id="intervalSel">
+            <option value="1">1시간</option>
+            <option value="3">3시간</option>
+            <option value="6">6시간</option>
+            <option value="12">12시간</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="newLow"> 역대 최저가 갱신 시 알림</label>
+        <label><input type="checkbox" id="targetOn"> 목표가 이하일 때 알림</label>
+      </div>
+    </details>
+    <div class="tip">
+      가격은 로그인하지 않은 상태의 <b>쿠폰 적용 판매가</b> 기준이에요. 등급 할인·적립금·장바구니 쿠폰은 빠져 있어서 실제 결제가는 더 낮을 수 있어요.
+    </div>
+  </section>
+</div>
+<script src="common.js"></script>
+<script src="countup.js"></script>
+<script src="price.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>
