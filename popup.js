@@ -316,6 +316,18 @@ async function savePriceSettings() {
     notifyRestock: $('restockOn').checked
   } });
 }
+// 옷장 주소 (비우면 기본 주소)
+(async () => {
+  const { closetUrl } = await chrome.storage.local.get('closetUrl');
+  $('closetUrl').value = closetUrl || '';
+})();
+$('closetUrl').addEventListener('change', async () => {
+  const v = $('closetUrl').value.trim();
+  if (v && !/^https?:\/\//.test(v)) { $('closetUrl').value = ''; return; }
+  if (v) await chrome.storage.local.set({ closetUrl: v.endsWith('/') ? v : v + '/' });
+  else await chrome.storage.local.remove('closetUrl');
+});
+
 ['intervalSel', 'newLow', 'targetOn', 'restockOn'].forEach(id => $(id).addEventListener('change', savePriceSettings));
 
 /* ---------------- 시작 ---------------- */

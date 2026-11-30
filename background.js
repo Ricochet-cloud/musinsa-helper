@@ -1,4 +1,4 @@
-importScripts('common.js', 'countup.js', 'price.js');
+importScripts('common.js', 'countup.js', 'price.js', 'closet.js');
 
 const ALARM_COUNTUP = 'countup-poll';
 const ALARM_PRICE = 'price-poll';
@@ -45,7 +45,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     'price-remove': () => removeTracked(msg.id),
     'price-target': () => setTarget(msg.id, msg.targetPrice),
     'price-watch': () => setWatch(msg.id, msg.variantIds),
-    'price-check-now': () => checkPrices({ onlyDue: false })
+    'price-check-now': () => checkPrices({ onlyDue: false }),
+    'closet-import': () => prepareClosetImport(msg.id)
   };
   const h = handlers[msg && msg.type];
   if (!h) return;

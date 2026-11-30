@@ -17,17 +17,27 @@ async function fetchProduct(id) {
   const html = await res.text();
   const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
   if (!m) throw new Error('상품 데이터를 찾지 못함');
-  const d = JSON.parse(m[1])?.props?.pageProps?.meta?.data;
+  const pageProps = JSON.parse(m[1])?.props?.pageProps;
+  const d = pageProps?.meta?.data;
   if (!d || !d.goodsPrice) throw new Error('가격 정보 없음');
-  return parseProduct(id, d);
+  // 카테고리는 meta 에 없고 상세 쿼리(dehydratedState)에 들어 있음
+  const detail = (pageProps.dehydratedState?.queries || [])
+    .find(q => q.queryKey?.[0] === 'Detail' && String(q.queryKey?.[1]) === String(id))?.state?.data?.data;
+  return parseProduct(id, d, detail);
 }
 
-function parseProduct(id, d) {
+function parseProduct(id, d, detail = null) {
   const p = d.goodsPrice;
   const price = p.finalPrice ?? p.couponPrice ?? p.salePrice;
   let img = d.thumbnailImageUrl || '';
   if (img && img.startsWith('/')) img = IMG_BASE + img;
+  const cat = detail?.category || {};
   return {
+    url: PRODUCT_URL(id),
+    imgBig: img.replace(/_500\.(jpe?g|png|webp)$/i, '_big.$1'),
+    categoryDepth1: cat.categoryDepth1Name || '',
+    categoryDepth2: cat.categoryDepth2Name || '',
+    categoryPath: detail?.baseCategoryFullPath || '',
     id: String(id),
     name: d.goodsNm || `상품 ${id}`,
     brand: d.brandInfo?.brandName || '',

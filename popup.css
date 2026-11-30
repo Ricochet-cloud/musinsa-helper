@@ -54,6 +54,7 @@ select { background:#222; color:var(--text); border:1px solid var(--line); borde
 .meta input { width:92px; background:#1d1d1d; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:3px 6px; font-size:11px; }
 .del { flex:none; width:22px; height:22px; padding:0; background:transparent; color:var(--sub); font-size:16px; line-height:1; }
 .del:hover { color:var(--red); }
+.url-input { width:100%; background:#1d1d1d; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:12px; }
 .stock { margin-top:6px; }
 .stock-toggle { font-size:11px; color:var(--orange); cursor:pointer; user-select:none; }
 .stock-box { margin-top:6px; display:flex; flex-direction:column; gap:4px; background:#121212; border-radius:6px; padding:6px 8px; max-height:140px; overflow-y:auto; }

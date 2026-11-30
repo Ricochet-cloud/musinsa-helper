@@ -1,6 +1,6 @@
-// 무신사 상품 페이지에 [가격 추적] 버튼 추가
+// 무신사 상품 페이지에 [가격 추적] [옷장에 담기] 버튼 추가
 (() => {
-  const BTN_ID = 'mh-track-btn';
+  const BOX_ID = 'mh-actions';
   let currentId = null;
 
   function productId() {
@@ -13,53 +13,92 @@
     return !!tracked[id];
   }
 
-  function style(btn, on) {
+  function baseStyle(btn) {
     Object.assign(btn.style, {
-      position: 'fixed', right: '20px', bottom: '96px', zIndex: 2147483647,
       padding: '11px 16px', borderRadius: '999px', border: '0', cursor: 'pointer',
-      fontSize: '13px', fontWeight: '800', letterSpacing: '-0.2px',
+      fontSize: '13px', fontWeight: '800', letterSpacing: '-0.2px', whiteSpace: 'nowrap',
       fontFamily: '-apple-system, "Pretendard", "Malgun Gothic", sans-serif',
-      boxShadow: '0 4px 14px rgba(0,0,0,.25)',
-      background: on ? '#111' : '#54B7FF', color: on ? '#54B7FF' : '#000'
+      boxShadow: '0 4px 14px rgba(0,0,0,.25)'
     });
+  }
+
+  function styleTrack(btn, on) {
+    Object.assign(btn.style, { background: on ? '#111' : '#54B7FF', color: on ? '#54B7FF' : '#000' });
     btn.textContent = on ? '✓ 가격 추적 중' : '📉 가격 추적';
-    btn.title = on ? '클릭하면 추적을 해제해요' : '이 상품의 가격 변화를 추적해요';
+    btn.title = on ? '클릭하면 추적을 해제해요' : '이 상품의 가격·재입고를 추적해요';
+  }
+
+  function build() {
+    const box = document.createElement('div');
+    box.id = BOX_ID;
+    Object.assign(box.style, {
+      position: 'fixed', right: '20px', bottom: '96px', zIndex: 2147483647,
+      display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px'
+    });
+
+    const closet = document.createElement('button');
+    closet.dataset.role = 'closet';
+    baseStyle(closet);
+    Object.assign(closet.style, { background: '#fff', color: '#111' });
+    closet.textContent = '👕 옷장에 담기';
+    closet.title = '상품 정보와 사진을 채운 채로 내 옷장 등록 화면을 열어요';
+    closet.addEventListener('click', onCloset);
+
+    const track = document.createElement('button');
+    track.dataset.role = 'track';
+    baseStyle(track);
+    track.addEventListener('click', onTrack);
+
+    box.append(closet, track);
+    document.body.appendChild(box);
+    return box;
   }
 
   async function render() {
     const id = productId();
-    let btn = document.getElementById(BTN_ID);
-    if (!id) { btn?.remove(); currentId = null; return; }
-    if (id === currentId && btn) return;
+    let box = document.getElementById(BOX_ID);
+    if (!id) { box?.remove(); currentId = null; return; }
+    if (id === currentId && box) return;
     currentId = id;
-    if (!btn) {
-      btn = document.createElement('button');
-      btn.id = BTN_ID;
-      btn.addEventListener('click', onClick);
-      document.body.appendChild(btn);
-    }
-    style(btn, await isTracked(id));
+    if (!box) box = build();
+    styleTrack(box.querySelector('[data-role="track"]'), await isTracked(id));
   }
 
-  async function onClick() {
+  async function onTrack(e) {
     const id = productId();
-    const btn = document.getElementById(BTN_ID);
-    if (!id || !btn) return;
+    const btn = e.currentTarget;
+    if (!id) return;
     btn.disabled = true;
     if (await isTracked(id)) {
       await chrome.runtime.sendMessage({ type: 'price-remove', id });
-      style(btn, false);
+      styleTrack(btn, false);
     } else {
       await chrome.runtime.sendMessage({ type: 'price-add', ids: [id] });
-      style(btn, true);
+      styleTrack(btn, true);
     }
     btn.disabled = false;
   }
 
+  async function onCloset(e) {
+    const id = productId();
+    const btn = e.currentTarget;
+    if (!id) return;
+    btn.disabled = true;
+    btn.textContent = '사진 준비 중…';
+    const res = await chrome.runtime.sendMessage({ type: 'closet-import', id });
+    if (res?.ok) {
+      btn.textContent = res.result?.hasImage ? '✓ 옷장 탭을 열었어요' : '✓ 열었어요 (사진은 직접)';
+    } else {
+      btn.textContent = '⚠ 실패 — 다시 시도';
+      console.warn('[무신사 도우미] 옷장 담기 실패:', res?.error);
+    }
+    setTimeout(() => { btn.textContent = '👕 옷장에 담기'; btn.disabled = false; }, 2500);
+  }
+
   chrome.storage.onChanged.addListener((c) => {
     if (c.tracked && currentId) {
-      const btn = document.getElementById(BTN_ID);
-      if (btn) isTracked(currentId).then(on => style(btn, on));
+      const btn = document.querySelector(`#${BOX_ID} [data-role="track"]`);
+      if (btn) isTracked(currentId).then(on => styleTrack(btn, on));
     }
   });
 
