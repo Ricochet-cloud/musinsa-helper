@@ -194,6 +194,8 @@ function itemRow(it) {
   meta.append(target, low);
 
   info.append(brand, name, prices, meta);
+  const stock = stockSection(it);
+  if (stock) info.append(stock);
 
   const del = document.createElement('button');
   del.className = 'del';
@@ -203,6 +205,46 @@ function itemRow(it) {
 
   row.append(img, info, del);
   return row;
+}
+
+// 품절 옵션 목록 + 재입고 알림 받을 옵션 선택
+const openStock = new Set();
+function stockSection(it) {
+  const outs = (it.variants || []).filter(v => v.out);
+  if (!outs.length) return null;
+  const watch = new Set(it.watchVariants || []);
+  const wrap = document.createElement('div');
+  wrap.className = 'stock';
+
+  const toggle = document.createElement('div');
+  toggle.className = 'stock-toggle';
+  const watching = outs.filter(v => watch.has(v.id)).length;
+  toggle.textContent = `품절 옵션 ${outs.length}개` + (watching ? ` · 🔔 ${watching}개 재입고 대기` : ' · 재입고 알림 설정') +
+    (openStock.has(it.id) ? ' ▴' : ' ▾');
+  toggle.addEventListener('click', () => {
+    openStock.has(it.id) ? openStock.delete(it.id) : openStock.add(it.id);
+    renderPrices();
+  });
+  wrap.append(toggle);
+
+  if (openStock.has(it.id)) {
+    const box = document.createElement('div');
+    box.className = 'stock-box';
+    for (const v of outs) {
+      const label = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = watch.has(v.id);
+      cb.addEventListener('change', () => {
+        cb.checked ? watch.add(v.id) : watch.delete(v.id);
+        send({ type: 'price-watch', id: it.id, variantIds: [...watch] });
+      });
+      label.append(cb, v.label);
+      box.append(label);
+    }
+    wrap.append(box);
+  }
+  return wrap;
 }
 
 function badge(text, cls) {
@@ -264,15 +306,17 @@ async function loadPriceSettings() {
   $('intervalSel').value = String(s.intervalHours);
   $('newLow').checked = s.notifyNewLow;
   $('targetOn').checked = s.notifyTarget;
+  $('restockOn').checked = s.notifyRestock;
 }
 async function savePriceSettings() {
   await chrome.storage.local.set({ priceSettings: {
     intervalHours: Number($('intervalSel').value),
     notifyNewLow: $('newLow').checked,
-    notifyTarget: $('targetOn').checked
+    notifyTarget: $('targetOn').checked,
+    notifyRestock: $('restockOn').checked
   } });
 }
-['intervalSel', 'newLow', 'targetOn'].forEach(id => $(id).addEventListener('change', savePriceSettings));
+['intervalSel', 'newLow', 'targetOn', 'restockOn'].forEach(id => $(id).addEventListener('change', savePriceSettings));
 
 /* ---------------- 시작 ---------------- */
 chrome.storage.onChanged.addListener((c) => {

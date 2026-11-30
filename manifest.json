@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "무신사 도우미",
-  "version": "1.0.0",
-  "description": "무진장 카운트업 달성 예상 알림과 찜 상품 최저가 추적을 한곳에서.",
+  "version": "1.1.0",
+  "description": "무진장 카운트업 달성 예상 알림, 찜 상품 최저가 추적, 옵션별 재입고 알림을 한곳에서.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -24,5 +24,5 @@
     }
   ],
   "permissions": ["alarms", "notifications", "storage", "scripting", "activeTab"],
-  "host_permissions": ["https://rcb.musinsa.com/*", "https://www.musinsa.com/*"]
+  "host_permissions": ["https://rcb.musinsa.com/*", "https://www.musinsa.com/*", "https://goods-detail.musinsa.com/*"]
 }

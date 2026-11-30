@@ -1,10 +1,12 @@
 // 가격 추적 로직
 const PRODUCT_URL = (id) => `https://www.musinsa.com/products/${id}`;
 const IMG_BASE = 'https://image.msscdn.net';
+const GOODS_API = (id) => `https://goods-detail.musinsa.com/api2/goods/${id}`;
 const PRICE_DEFAULTS = {
   intervalHours: 3,      // 몇 시간마다 가격 확인
   notifyNewLow: true,    // 역대 최저가 갱신 시 알림
-  notifyTarget: true     // 목표가 이하 시 알림
+  notifyTarget: true,    // 목표가 이하 시 알림
+  notifyRestock: true    // 재입고 시 알림
 };
 const MAX_POINTS = 300;  // 상품별 가격 기록 최대 개수
 
@@ -38,6 +40,52 @@ function parseProduct(id, d) {
   };
 }
 
+// 옵션(사이즈·컬러 조합)별 품절 여부
+async function fetchStock(id) {
+  const opt = await (await fetch(`${GOODS_API(id)}/options`, { cache: 'no-store', credentials: 'omit' })).json();
+  const data = opt?.data;
+  if (!data?.optionItems?.length) return [];
+  const valueNos = (data.basic || []).flatMap(b => (b.optionValues || []).filter(v => !v.isDeleted).map(v => v.no));
+  const inv = await (await fetch(`${GOODS_API(id)}/options/v2/prioritized-inventories`, {
+    method: 'POST', cache: 'no-store', credentials: 'omit',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ optionValueNos: valueNos })
+  })).json();
+  const outMap = new Map((inv?.data || []).map(x => [x.productVariantId, !!x.outOfStock]));
+  return data.optionItems
+    .filter(it => !it.isDeleted && it.activated !== false)
+    .map(it => ({
+      id: it.no,
+      label: (it.optionValues || []).map(v => v.name).join(' / ') || it.managedCode || String(it.no),
+      out: outMap.has(it.no) ? outMap.get(it.no) : false
+    }));
+}
+
+// 재고 기록 갱신 + 재입고 알림 판단
+function applyStock(item, variants, wasSoldOut, settings) {
+  const events = [];
+  const prevOut = new Set((item.variants || []).filter(v => v.out).map(v => v.id));
+  const watch = new Set(item.watchVariants || []);
+  const label = `${item.brand} ${item.name}`;
+
+  if (settings.notifyRestock) {
+    // 1) 관심 옵션이 품절 → 입고
+    const back = variants.filter(v => !v.out && prevOut.has(v.id) && watch.has(v.id));
+    if (back.length) {
+      events.push({ kind: 'restock', title: `🔔 재입고: ${back.map(v => v.label).slice(0, 3).join(', ')}`,
+        msg: `${label}\n지금 ${fmtWon(item.price)} · 빨리 확인하세요!` });
+    }
+    // 2) 상품 전체가 품절이었다가 판매 재개 (관심 옵션을 따로 안 골랐을 때)
+    if (!back.length && wasSoldOut && !item.soldOut && !watch.size) {
+      events.push({ kind: 'restock', title: '🔔 판매 재개',
+        msg: `${label}\n품절이었던 상품이 다시 판매 중이에요 (${fmtWon(item.price)}).` });
+    }
+  }
+  // 품절→입고로 바뀌는 순간에만 알림 (다시 품절됐다가 또 입고되면 또 알림)
+  item.variants = variants;
+  return events;
+}
+
 // 추적 목록에 상품 추가 (이미 있으면 정보만 갱신)
 async function addTracked(ids) {
   const { tracked = {} } = await chrome.storage.local.get('tracked');
@@ -51,6 +99,13 @@ async function addTracked(ids) {
   }
   await chrome.storage.local.set({ tracked });
   return added;
+}
+
+async function setWatch(id, variantIds) {
+  const { tracked = {} } = await chrome.storage.local.get('tracked');
+  if (!tracked[id]) return;
+  tracked[id].watchVariants = (variantIds || []).map(Number);
+  await chrome.storage.local.set({ tracked });
 }
 
 async function removeTracked(id) {

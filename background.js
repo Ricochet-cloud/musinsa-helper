@@ -44,6 +44,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     },
     'price-remove': () => removeTracked(msg.id),
     'price-target': () => setTarget(msg.id, msg.targetPrice),
+    'price-watch': () => setWatch(msg.id, msg.variantIds),
     'price-check-now': () => checkPrices({ onlyDue: false })
   };
   const h = handlers[msg && msg.type];
@@ -173,15 +174,20 @@ async function checkPrices({ onlyDue = true, ids = null } = {}) {
 
     let checked = 0;
     for (const t of targets) {
-      let info, err;
+      let info, err, variants = null;
       try { info = await fetchProduct(t.id); } catch (e) { err = String(e); }
+      if (info) {
+        try { variants = await fetchStock(t.id); } catch (_) { /* 재고 정보는 실패해도 가격 기록은 유지 */ }
+      }
       // 매번 최신 상태를 다시 읽어 팝업에서 바꾼 목표가 등을 덮어쓰지 않게 함
       const { tracked = {} } = await chrome.storage.local.get('tracked');
       const item = tracked[t.id];
       if (!item) continue;
       if (info) {
+        const wasSoldOut = !!item.soldOut;
         const events = applyResult(item, info, settings);
-        for (const ev of events) notify(`price-${ev.kind}-${t.id}`, ev.title, ev.msg, ev.kind === 'target', PRODUCT_URL(t.id));
+        if (variants) events.push(...applyStock(item, variants, wasSoldOut, settings));
+        for (const ev of events) notify(`price-${ev.kind}-${t.id}`, ev.title, ev.msg, ev.kind !== 'low', PRODUCT_URL(t.id));
         checked++;
       } else {
         item.lastCheckedAt = Date.now();
