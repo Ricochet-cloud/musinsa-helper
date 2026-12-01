@@ -1,4 +1,5 @@
 :root { --bg:#0b0b0b; --card:#181818; --line:#2a2a2a; --text:#f2f2f2; --sub:#9a9a9a; --blue:#54B7FF; --red:#FF4D4F; --orange:#FFA940; --green:#3DDC84; }
+[hidden] { display: none !important; }
 * { box-sizing: border-box; }
 body { margin:0; width:360px; background:var(--bg); color:var(--text);
        font-family: -apple-system, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; font-size:13px; }

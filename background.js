@@ -6,20 +6,41 @@ const MAX_HISTORY = 360;      // 카운트업 기록 (30초 간격 약 3시간)
 const PRICE_BATCH = 15;       // 가격 확인 1회당 최대 상품 수
 const PRICE_GAP_MS = 1500;    // 상품 사이 간격 (무신사 서버 부담 줄이기)
 
-chrome.runtime.onInstalled.addListener(init);
+const ALARM_COUNTUP_END = 'countup-end';
+
+chrome.runtime.onInstalled.addListener(async (details) => {
+  if (details.reason === 'install') await restoreFromSync();
+  await init();
+});
 chrome.runtime.onStartup.addListener(init);
 
 async function init() {
   const s = await chrome.storage.local.get(['settings', 'priceSettings']);
   if (!s.settings) await chrome.storage.local.set({ settings: COUNTUP_DEFAULTS });
   if (!s.priceSettings) await chrome.storage.local.set({ priceSettings: PRICE_DEFAULTS });
-  chrome.alarms.create(ALARM_COUNTUP, { periodInMinutes: 0.5 });
   chrome.alarms.create(ALARM_PRICE, { delayInMinutes: 1, periodInMinutes: 30 });
-  await pollCountup();
+  // 행사 종료 시각에 카운트업 자동 정리
+  if (Date.now() < EVENT_END) chrome.alarms.create(ALARM_COUNTUP_END, { when: EVENT_END + 1000 });
+  await applyCountupMode();
+}
+
+// 카운트업 켜짐/꺼짐에 맞춰 30초 확인을 시작하거나 멈춤
+async function applyCountupMode() {
+  if (await isCountupActive()) {
+    chrome.alarms.create(ALARM_COUNTUP, { periodInMinutes: 0.5 });
+    await pollCountup();
+  } else {
+    await chrome.alarms.clear(ALARM_COUNTUP);
+    chrome.action.setBadgeText({ text: '' });
+    chrome.action.setTitle({ title: '무신사 도우미' });
+  }
 }
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name === ALARM_COUNTUP) {
+  if (alarm.name === ALARM_COUNTUP_END) {
+    await applyCountupMode();
+  } else if (alarm.name === ALARM_COUNTUP) {
+    if (!(await isCountupActive())) { await applyCountupMode(); return; }
     const info = await pollCountup();
     // 달성이 3분 안쪽이면 10초 간격으로 추가 확인
     if (info && info.etaMs && info.etaMs - Date.now() < 3 * 60000) {
@@ -47,6 +68,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     'price-watch': () => setWatch(msg.id, msg.variantIds),
     'price-check-now': () => checkPrices({ onlyDue: false }),
     'closet-import': () => prepareClosetImport(msg.id),
+    'sync-backup-now': async () => { await chrome.storage.local.remove('syncBackupSig'); return writeSyncBackup(); },
+    'sync-backup-read': () => readSyncBackup(),
     'review-info': () => fetchReviewInfo(msg.id)
   };
   const h = handlers[msg && msg.type];
@@ -54,6 +77,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   Promise.resolve(h()).then(r => sendResponse({ ok: true, result: r }))
     .catch(e => sendResponse({ ok: false, error: String(e) }));
   return true;
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local') return;
+  if (changes.countupMode) applyCountupMode();
+  if (changes.tracked) scheduleSyncBackup();
 });
 
 chrome.notifications.onClicked.addListener(async (id) => {
@@ -72,6 +101,7 @@ async function pollCountup() {
     sample = await fetchTick();
   } catch (e) {
     await chrome.storage.local.set({ lastError: String(e), lastErrorAt: Date.now() });
+    if (!(await isCountupActive())) return null;
     chrome.action.setBadgeText({ text: '!' });
     chrome.action.setBadgeBackgroundColor({ color: '#888888' });
     return null;
@@ -135,10 +165,6 @@ async function pollCountup() {
 function updateBadge(info) {
   let text = '';
   let color = '#54B7FF';
-  if (Date.now() > EVENT_END) {
-    chrome.action.setBadgeText({ text: '' });
-    return;
-  }
   if (info.etaMs) {
     const m = Math.round((info.etaMs - Date.now()) / 60000);
     if (m <= 0) text = 'NOW';
@@ -202,4 +228,63 @@ async function checkPrices({ onlyDue = true, ids = null } = {}) {
   } finally {
     priceRunning = false;
   }
+}
+
+/* ---------------- 자동 백업 (크롬 동기화 저장소) ---------------- */
+
+let syncTimer = null;
+function scheduleSyncBackup() {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(writeSyncBackup, 5000); // 연달아 바뀌면 한 번만 저장
+}
+
+async function writeSyncBackup() {
+  try {
+    const { tracked = {} } = await chrome.storage.local.get('tracked');
+    const rows = toLite(tracked);
+    // 가격 확인 때마다 tracked 가 바뀌지만, 백업할 내용(목표가·최저가 등)이 같으면 저장 안 함
+    const sig = JSON.stringify(rows);
+    const { syncBackupSig } = await chrome.storage.local.get('syncBackupSig');
+    if (sig === syncBackupSig) return;
+    // 키 하나당 8KB 제한 → 약 7KB씩 나눠 담기 (한글은 글자당 3바이트)
+    const chunks = {};
+    let cur = [], size = 2, idx = 0;
+    const enc = new TextEncoder();
+    for (const r of rows) {
+      const b = enc.encode(JSON.stringify(r)).length + 1;
+      if (cur.length && size + b > 7000) { chunks[`bk_${idx++}`] = cur; cur = []; size = 2; }
+      cur.push(r); size += b;
+    }
+    if (cur.length) chunks[`bk_${idx}`] = cur;
+    const prev = await chrome.storage.sync.get('bk_meta');
+    const n = Object.keys(chunks).length;
+    await chrome.storage.sync.set({ ...chunks, bk_meta: { n, count: rows.length, savedAt: Date.now() } });
+    // 줄어든 만큼 남은 옛 조각 지우기
+    const old = [];
+    for (let i = n; i < (prev.bk_meta?.n || 0); i++) old.push(`bk_${i}`);
+    if (old.length) await chrome.storage.sync.remove(old);
+    await chrome.storage.local.set({ syncBackupSig: sig, syncBackupInfo: { count: rows.length, savedAt: Date.now(), error: null } });
+  } catch (e) {
+    await chrome.storage.local.set({ syncBackupInfo: { error: String(e), savedAt: Date.now() } });
+  }
+}
+
+async function readSyncBackup() {
+  const { bk_meta } = await chrome.storage.sync.get('bk_meta');
+  if (!bk_meta?.n) return null;
+  const keys = Array.from({ length: bk_meta.n }, (_, i) => `bk_${i}`);
+  const got = await chrome.storage.sync.get(keys);
+  return { meta: bk_meta, tracked: fromLite(keys.flatMap(k => got[k] || [])) };
+}
+
+// 새로 설치했는데 추적 목록이 비어 있으면 동기화 백업에서 복구
+async function restoreFromSync() {
+  try {
+    const { tracked = {} } = await chrome.storage.local.get('tracked');
+    if (Object.keys(tracked).length) return;
+    const bk = await readSyncBackup();
+    if (!bk || !Object.keys(bk.tracked).length) return;
+    await chrome.storage.local.set({ tracked: bk.tracked });
+    notify('restore', '추적 목록을 복구했어요', `자동 백업에서 상품 ${Object.keys(bk.tracked).length}개를 불러왔어요. 가격은 곧 다시 확인해요.`, false);
+  } catch (_) { /* 복구 실패해도 설치는 계속 */ }
 }

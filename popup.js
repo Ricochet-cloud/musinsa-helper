@@ -26,9 +26,7 @@ async function renderCountup() {
   $('remain').textContent = `남은 금액 ${fmtEok(info.remain, 2)}`;
   $('target').textContent = `${info.targetEok.toLocaleString()}억 목표`;
   $('chip').textContent = info.coupon ? `${info.coupon}% 쿠폰` : '마지막 구간 완료';
-  $('updated').textContent = Date.now() > EVENT_END
-    ? '무진장 카운트업 이벤트가 끝났어요'
-    : `${fmtTime(info.sampledAt)} 기준 · 30초마다 자동 확인`;
+  $('updated').textContent = `${fmtTime(info.sampledAt)} 기준 · 30초마다 자동 확인`;
 
   const eta = $('eta');
   eta.className = 'eta';
@@ -336,13 +334,52 @@ chrome.storage.onChanged.addListener((c) => {
   if (c.tracked) renderPrices();
 });
 
+/* ---------------- 카운트업 켜기/끄기 · 백업 ---------------- */
+let countupTimer = null;
+
+// 카운트업이 꺼져 있으면(행사 끝·직접 끔) 탭을 숨기고 가격 추적만 보여줌
+async function applyLayout() {
+  const { countupMode = 'auto', lastTab = 'countup' } = await chrome.storage.local.get(['countupMode', 'lastTab']);
+  const active = countupActive(countupMode);
+  document.querySelector('.tabs').hidden = !active;
+  $('countupMode').value = countupMode;
+  $('countupModeHint').textContent = countupMode === 'auto'
+    ? (active ? '지금은 행사 기간이라 켜져 있어요. 12/3 00:00 에 자동으로 꺼져요.' : '행사가 끝나서 꺼져 있어요. 다음 무진장 때 "항상 켜기"로 다시 켜세요.')
+    : (countupMode === 'on' ? '행사 기간과 상관없이 계속 켜져 있어요.' : '꺼져 있어요. 다음 무진장 때 "항상 켜기"로 바꾸면 다시 나타나요.');
+  clearInterval(countupTimer);
+  if (active) {
+    await showTab(lastTab);
+    renderCountup();
+    send({ type: 'refresh' }).then(renderCountup).catch(() => {});
+    countupTimer = setInterval(renderCountup, 15000);
+  } else {
+    $('tab-countup').hidden = true;
+    $('tab-price').hidden = false;
+    renderPrices();
+  }
+}
+
+$('countupMode').addEventListener('change', async () => {
+  await chrome.storage.local.set({ countupMode: $('countupMode').value });
+  applyLayout();
+});
+$('countupOff').addEventListener('click', async () => {
+  await chrome.storage.local.set({ countupMode: 'off', lastTab: 'price' });
+  applyLayout();
+});
+$('openBackup').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('backup.html') }));
+
+async function renderBackupInfo() {
+  const { syncBackupInfo } = await chrome.storage.local.get('syncBackupInfo');
+  $('backupInfo').textContent = syncBackupInfo?.savedAt && !syncBackupInfo.error
+    ? `자동 백업: ${fmtTime(syncBackupInfo.savedAt)} · 상품 ${syncBackupInfo.count}개`
+    : '자동 백업: 추적 목록이 바뀌면 크롬 동기화에 저장돼요';
+}
+
 (async () => {
   loadCountupSettings();
   loadPriceSettings();
-  const { lastTab = 'countup' } = await chrome.storage.local.get('lastTab');
-  await showTab(lastTab);
-  renderCountup();
+  renderBackupInfo();
+  await applyLayout();
   renderPrices();
-  send({ type: 'refresh' }).then(renderCountup).catch(() => {});
-  setInterval(renderCountup, 15000);
 })();

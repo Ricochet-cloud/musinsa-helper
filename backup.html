@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>무신사 도우미 — 백업 · 복원</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0b0b; color: #f2f2f2; font-family: -apple-system, "Pretendard", "Malgun Gothic", sans-serif; font-size: 14px; }
+  main { max-width: 640px; margin: 40px auto; padding: 0 20px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .sub { color: #9a9a9a; margin-bottom: 24px; }
+  .card { background: #181818; border-radius: 14px; padding: 18px 20px; margin-bottom: 14px; }
+  h2 { font-size: 16px; margin: 0 0 6px; }
+  p { color: #b5b5b5; line-height: 1.6; margin: 4px 0 12px; }
+  button { background: #54B7FF; color: #000; border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 800; cursor: pointer; font-size: 13px; }
+  button.ghost { background: #2a2a2a; color: #f2f2f2; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  label { display: flex; align-items: center; gap: 6px; color: #ddd; }
+  .msg { margin-top: 10px; min-height: 18px; color: #3DDC84; }
+  .msg.err { color: #FF4D4F; }
+  .muted { color: #9a9a9a; font-size: 12px; }
+  input[type=file] { color: #ddd; }
+</style>
+</head>
+<body>
+<main>
+  <h1>백업 · 복원</h1>
+  <div class="sub">가격 추적 목록(가격 기록·목표가·재입고 옵션)과 설정을 보관하고 되돌려요.</div>
+
+  <section class="card">
+    <h2>📁 파일로 내보내기</h2>
+    <p>추적 상품 전체(가격 기록 포함)와 설정을 JSON 파일로 저장해요. 다른 PC로 옮기거나 확장을 새로 설치할 때 불러오면 돼요.</p>
+    <div class="row">
+      <button id="export">백업 파일 저장</button>
+      <span class="muted" id="exportInfo"></span>
+    </div>
+    <div class="msg" id="exportMsg"></div>
+  </section>
+
+  <section class="card">
+    <h2>📂 파일에서 불러오기</h2>
+    <p>내보낸 JSON 파일을 고르세요. <b>합치기</b>는 지금 목록에 더하고(같은 상품은 기록을 합침), <b>바꾸기</b>는 지금 목록을 지우고 파일 내용으로 바꿔요.</p>
+    <div class="row" style="margin-bottom:10px">
+      <input type="file" id="file" accept=".json,application/json">
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      <label><input type="radio" name="mode" value="merge" checked> 합치기</label>
+      <label><input type="radio" name="mode" value="replace"> 바꾸기</label>
+      <label><input type="checkbox" id="withSettings"> 설정도 불러오기</label>
+    </div>
+    <div class="muted" id="preview"></div>
+    <div class="row" style="margin-top:10px"><button id="import" disabled>불러오기</button></div>
+    <div class="msg" id="importMsg"></div>
+  </section>
+
+  <section class="card">
+    <h2>☁️ 자동 백업 (크롬 동기화)</h2>
+    <p>추적 목록이 바뀔 때마다 상품번호·목표가·최저가·재입고 옵션을 크롬 계정 동기화 저장소에 자동 저장해요. 가격 기록은 빠져요. 확장을 지웠다가 <b>같은 폴더에서</b> 다시 설치하면 자동으로 복구돼요.</p>
+    <div class="row">
+      <button class="ghost" id="syncNow">지금 백업</button>
+      <button class="ghost" id="syncRestore">자동 백업에서 불러오기 (합치기)</button>
+    </div>
+    <div class="muted" id="syncInfo" style="margin-top:10px"></div>
+    <div class="msg" id="syncMsg"></div>
+  </section>
+</main>
+<script src="common.js"></script>
+<script src="price.js"></script>
+<script src="backup.js"></script>
+</body>
+</html>

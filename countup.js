@@ -64,6 +64,18 @@ function analyze(history) {
     remain,
     rate,
     etaMs,
-    afterEnd: etaMs ? etaMs > EVENT_END : false
+    afterEnd: etaMs ? (Date.now() < EVENT_END && etaMs > EVENT_END) : false
   };
+}
+
+// 카운트업 탭/확인 켜짐 여부: auto = 행사 기간에만, on = 항상, off = 끔
+function countupActive(mode, now = Date.now()) {
+  if (mode === 'on') return true;
+  if (mode === 'off') return false;
+  return now < EVENT_END;
+}
+
+async function isCountupActive() {
+  const { countupMode = 'auto' } = await chrome.storage.local.get('countupMode');
+  return countupActive(countupMode);
 }

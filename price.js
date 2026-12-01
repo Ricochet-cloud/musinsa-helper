@@ -180,3 +180,45 @@ function priceTrend(item) {
   if (pts.length < 2) return 0;
   return Math.sign(pts[pts.length - 1].p - pts[pts.length - 2].p);
 }
+
+/* ---------------- 백업 ---------------- */
+
+// 파일·동기화 백업 불러올 때 기존 목록과 합치기 (같은 상품이면 기록을 합치고 최저가는 더 낮은 값)
+function mergeTracked(local = {}, incoming = {}) {
+  const out = { ...local };
+  for (const [id, inc] of Object.entries(incoming)) {
+    if (!/^\d+$/.test(id) || !inc) continue;
+    const cur = out[id];
+    if (!cur) { out[id] = { points: [], lowest: null, targetPrice: null, ...inc, id }; continue; }
+    const seen = new Set();
+    const points = [...(cur.points || []), ...(inc.points || [])]
+      .filter(p => p && !seen.has(p.t) && seen.add(p.t))
+      .sort((a, b) => a.t - b.t)
+      .slice(-MAX_POINTS);
+    const lows = [cur.lowest, inc.lowest].filter(v => v != null);
+    out[id] = {
+      ...cur,
+      points,
+      lowest: lows.length ? Math.min(...lows) : null,
+      targetPrice: cur.targetPrice || inc.targetPrice || null,
+      watchVariants: [...new Set([...(cur.watchVariants || []), ...(inc.watchVariants || [])])],
+      addedAt: Math.min(cur.addedAt || Infinity, inc.addedAt || Infinity) === Infinity ? Date.now()
+        : Math.min(cur.addedAt || Infinity, inc.addedAt || Infinity)
+    };
+  }
+  return out;
+}
+
+// 크롬 동기화 저장소용 축약본: [상품번호, 목표가, 최저가, 관심옵션, 이름(짧게), 추가일]
+function toLite(tracked) {
+  return Object.values(tracked).map(t => [t.id, t.targetPrice || 0, t.lowest || 0, t.watchVariants || [],
+    (t.brand ? t.brand + ' ' : '') + String(t.name || '').slice(0, 24), t.addedAt || 0]);
+}
+function fromLite(rows) {
+  const out = {};
+  for (const [id, target, lowest, watch, name, addedAt] of rows || []) {
+    out[id] = { id: String(id), name: name || `상품 ${id}`, brand: '', img: '', targetPrice: target || null,
+      lowest: lowest || null, watchVariants: watch || [], points: [], addedAt: addedAt || Date.now() };
+  }
+  return out;
+}

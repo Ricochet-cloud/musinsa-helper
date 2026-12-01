@@ -63,6 +63,7 @@
         </label>
         <label><input type="checkbox" id="reach"> 구간 달성 즉시 알림</label>
         <button id="test">알림 테스트</button>
+        <button id="countupOff">카운트업 탭 끄기</button>
       </div>
     </details>
     <div class="tip">
@@ -108,6 +109,21 @@
           <input type="url" id="closetUrl" class="url-input" placeholder="https://ricochet-cloud.github.io/Private-Closet/">
         </label>
         <span class="muted">상품 페이지의 <b>👕 옷장에 담기</b>를 누르면 이 주소의 새 옷 등록 화면이 상품 정보·사진이 채워진 채로 열려요.</span>
+      </div>
+    </details>
+    <details>
+      <summary>기타 설정 · 백업</summary>
+      <div class="opts">
+        <label>무진장 카운트업
+          <select id="countupMode">
+            <option value="auto">자동 (행사 기간에만)</option>
+            <option value="on">항상 켜기</option>
+            <option value="off">끄기</option>
+          </select>
+        </label>
+        <span class="muted" id="countupModeHint"></span>
+        <button id="openBackup">백업 · 복원 열기</button>
+        <span class="muted" id="backupInfo"></span>
       </div>
     </details>
     <div class="tip">
