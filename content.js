@@ -1,4 +1,4 @@
-// 무신사 상품 페이지에 [가격 추적] [옷장에 담기] 버튼 추가
+// 무신사 상품 페이지에 [리뷰 정보] [옷장에 담기] [가격 추적] 버튼 추가
 (() => {
   const BOX_ID = 'mh-actions';
   let currentId = null;
@@ -49,7 +49,15 @@
     baseStyle(track);
     track.addEventListener('click', onTrack);
 
-    box.append(closet, track);
+    const review = document.createElement('button');
+    review.dataset.role = 'review';
+    baseStyle(review);
+    Object.assign(review.style, { background: '#fff', color: '#111' });
+    review.textContent = '📋 리뷰 정보';
+    review.title = '브랜드·가격·소재·실측표를 블로그용으로 복사해요';
+    review.addEventListener('click', () => { const id = productId(); if (id) MHReviewPanel.open(id); });
+
+    box.append(review, closet, track);
     document.body.appendChild(box);
     return box;
   }
@@ -57,7 +65,8 @@
   async function render() {
     const id = productId();
     let box = document.getElementById(BOX_ID);
-    if (!id) { box?.remove(); currentId = null; return; }
+    if (!id) { box?.remove(); MHReviewPanel.close(); currentId = null; return; }
+    if (id !== currentId) MHReviewPanel.close();
     if (id === currentId && box) return;
     currentId = id;
     if (!box) box = build();

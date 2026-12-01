@@ -41,6 +41,7 @@ function parseProduct(id, d, detail = null) {
     id: String(id),
     name: d.goodsNm || `상품 ${id}`,
     brand: d.brandInfo?.brandName || '',
+    brandEn: d.brandInfo?.brandEnglishName || '',
     img,
     price,
     normalPrice: p.normalPrice ?? null,
