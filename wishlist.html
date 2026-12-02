@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>무신사 도우미 — 위시리스트 글 재료</title>
+<style>
+  :root { --bg:#0b0b0b; --card:#181818; --line:#2a2a2a; --text:#f2f2f2; --sub:#9a9a9a; --blue:#54B7FF; --red:#FF4D4F; --green:#3DDC84; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, "Pretendard", "Malgun Gothic", sans-serif; font-size: 14px; }
+  main { max-width: 980px; margin: 32px auto 120px; padding: 0 20px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .sub { color: var(--sub); margin-bottom: 18px; line-height: 1.6; }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .bar input[type=text] { flex: 1; min-width: 220px; background: #1d1d1d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font-size: 14px; }
+  .bar select { background: #1d1d1d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  .muted { color: var(--sub); font-size: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .card { position: relative; background: var(--card); border-radius: 12px; overflow: hidden; border: 2px solid transparent; cursor: pointer; }
+  .card.on { border-color: var(--blue); }
+  .card img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #222; }
+  .no { position: absolute; left: 8px; top: 8px; min-width: 28px; height: 28px; padding: 0 8px; border-radius: 14px;
+        background: rgba(0,0,0,.55); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .card.on .no { background: var(--blue); color: #000; }
+  .body { padding: 10px 12px 12px; }
+  .brand { font-size: 11px; color: var(--sub); font-weight: 700; }
+  .name { font-size: 13px; line-height: 1.35; height: 35px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .price { margin-top: 4px; font-weight: 800; }
+  .price .low { color: var(--green); font-weight: 700; font-size: 11px; margin-left: 4px; }
+  .memo { width: 100%; margin-top: 8px; background: #111; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; }
+  .memo:disabled { opacity: .35; }
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; background: #111d; backdrop-filter: blur(6px); border-top: 1px solid var(--line); }
+  .dock-in { max-width: 980px; margin: 0 auto; padding: 12px 20px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  button { background: var(--blue); color: #000; border: 0; border-radius: 10px; padding: 11px 18px; font-weight: 800; cursor: pointer; font-size: 13px; }
+  button.ghost { background: #2a2a2a; color: var(--text); }
+  button:disabled { opacity: .45; cursor: default; }
+  .msg { flex: 1; min-width: 200px; font-size: 12px; color: var(--green); white-space: pre-wrap; }
+  .msg.err { color: var(--red); }
+  .empty { color: var(--sub); padding: 40px 0; line-height: 1.7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>📝 위시리스트 글 재료</h1>
+  <div class="sub">
+    가격 추적 중인 찜 상품에서 이번 위시리스트에 넣을 걸 <b>누른 순서대로</b> 고르세요. 번호가 글 순서이자 사진 파일 번호가 돼요.<br>
+    한 줄 메모(고민되는 점, 끌리는 이유)를 적어두면 Claude가 그대로 살려서 써요.
+  </div>
+
+  <div class="bar">
+    <input type="text" id="title" placeholder="글 제목">
+    <select id="sort" title="정렬">
+      <option value="added">최근 담은 순</option>
+      <option value="brand">브랜드순</option>
+      <option value="price">가격순</option>
+    </select>
+    <button class="ghost" id="clearSel">선택 비우기</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden>
+    가격 추적 중인 상품이 없어요.<br>
+    무신사 <b>좋아요(찜) 페이지</b>에서 팝업의 <b>현재 탭에서 가져오기</b>로 찜 상품을 먼저 불러오세요.
+  </div>
+</main>
+
+<div class="dock">
+  <div class="dock-in">
+    <span class="muted" id="count">0개 선택</span>
+    <button class="ghost" id="photos" disabled>① 사진 받기</button>
+    <button id="copy" disabled>② 글 재료 복사</button>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script src="price.js"></script>
+<script src="review.js"></script>
+<script src="wishlist.js"></script>
+</body>
+</html>

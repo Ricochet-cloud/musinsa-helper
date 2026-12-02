@@ -368,6 +368,7 @@ $('countupOff').addEventListener('click', async () => {
   applyLayout();
 });
 $('openBackup').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('backup.html') }));
+$('openWishlist').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('wishlist.html') }));
 
 async function renderBackupInfo() {
   const { syncBackupInfo } = await chrome.storage.local.get('syncBackupInfo');

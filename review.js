@@ -41,6 +41,7 @@ async function fetchReviewInfo(id) {
   return {
     id: info.id,
     url: info.url,
+    imgBig: info.imgBig || info.img || '',
     name: info.name,
     brand: info.brand,
     brandEn: info.brandEn || '',
